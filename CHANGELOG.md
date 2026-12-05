@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Format: [Keep a
 Changelog](https://keepachangelog.com/): versions follow [semver](https://semver.org).
 
+## [0.1.2] - 2026-12-05
+
+### Added
+
+- `kahn_order`: the canonical deterministic Kahn topological sort, now
+  public so downstream graph representations (sheet-engine's
+  workbook-level ordering) share one implementation instead of
+  reimplementing it. Contract matches
+  `DependencyGraph::topological_order`: ascending-node tie-breaks, cycle
+  members and everything downstream of them omitted. The graph method
+  itself now delegates to it — behavior unchanged.
+
 ## [0.1.0] - 2026-10-04
 
 ### Added

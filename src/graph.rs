@@ -172,26 +172,7 @@ impl DependencyGraph {
         }
 
         // Kahn's algorithm; the ready set is sorted, so pops are deterministic.
-        let mut ready: BTreeSet<(u32, u32)> = in_degree
-            .iter()
-            .filter(|(_, &d)| d == 0)
-            .map(|(&f, _)| f)
-            .collect();
-        let mut order = Vec::with_capacity(self.forward.len());
-        while let Some(cell) = ready.pop_first() {
-            order.push(cell);
-            if let Some(targets) = edges.get(&cell) {
-                for &t in targets {
-                    if let Some(d) = in_degree.get_mut(&t) {
-                        *d -= 1;
-                        if *d == 0 {
-                            ready.insert(t);
-                        }
-                    }
-                }
-            }
-        }
-        order
+        kahn_order(in_degree, &edges)
     }
 
     /// The minimal recompute set for an edit of `edited`, in evaluation
@@ -259,6 +240,52 @@ impl DependencyGraph {
         cycles.sort();
         cycles
     }
+}
+
+/// Kahn's algorithm over a prepared DAG — the canonical deterministic
+/// topological sort behind [`DependencyGraph::topological_order`] and the
+/// workbook-level ordering in downstream crates (sheet-engine), so the
+/// algorithm exists once, not once per graph representation.
+///
+/// `indegree` maps every node to its count of unsatisfied incoming edges;
+/// `adj` maps a node to its successors — the edges those counts count. The
+/// ready set is sorted, so pops — and therefore the returned total order —
+/// are deterministic in ascending `N`: same edges in, same order out, on
+/// every machine, every run. Nodes still holding a nonzero in-degree when
+/// the ready set empties — cycle members and everything downstream of a
+/// cycle — have no valid position and are omitted; detect that case by
+/// comparing `result.len()` against `indegree.len()` (or
+/// [`DependencyGraph::has_circular`] when the graph is a `DependencyGraph`).
+///
+/// `adj` must describe exactly the graph `indegree` counts. A successor
+/// missing from `indegree` is ignored; a node with no `adj` entry simply
+/// has no outgoing edges.
+#[must_use]
+pub fn kahn_order<N: Ord + Clone>(
+    indegree: BTreeMap<N, usize>,
+    adj: &BTreeMap<N, Vec<N>>,
+) -> Vec<N> {
+    let mut indegree = indegree;
+    let mut ready: BTreeSet<N> = indegree
+        .iter()
+        .filter(|(_, &d)| d == 0)
+        .map(|(n, _)| n.clone())
+        .collect();
+    let mut order = Vec::with_capacity(indegree.len());
+    while let Some(node) = ready.pop_first() {
+        order.push(node.clone());
+        if let Some(successors) = adj.get(&node) {
+            for succ in successors {
+                if let Some(d) = indegree.get_mut(succ) {
+                    *d -= 1;
+                    if *d == 0 {
+                        ready.insert(succ.clone());
+                    }
+                }
+            }
+        }
+    }
+    order
 }
 
 /// Tarjan strongly-connected components over the formula-cell subgraph
@@ -355,9 +382,9 @@ mod tests {
         clippy::indexing_slicing
     )]
 
-    use super::DependencyGraph;
+    use super::{kahn_order, DependencyGraph};
     use crate::error::GraphError;
-    use alloc::{string::String, vec, vec::Vec};
+    use alloc::{collections::BTreeMap, string::String, string::ToString, vec, vec::Vec};
 
     #[test]
     fn add_query_remove_round_trip() {
@@ -464,5 +491,26 @@ mod tests {
         let g = DependencyGraph::extract("=SUM(B1:C2)").unwrap();
         assert_eq!(g.precedents((0, 0)), vec![(0, 1), (0, 2), (1, 1), (1, 2)]);
         assert!(DependencyGraph::extract("=Nope!1").is_err());
+    }
+
+    #[test]
+    fn kahn_order_is_deterministic_and_drops_cycles() {
+        // Chain c → b → a: each pop is the smallest ready node.
+        let mut indegree: BTreeMap<String, usize> = BTreeMap::new();
+        let mut adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        indegree.extend([("a", 1), ("b", 1), ("c", 0)].map(|(n, d)| (n.to_string(), d)));
+        adj.insert("c".into(), vec!["b".to_string()]);
+        adj.insert("b".into(), vec!["a".to_string()]);
+        assert_eq!(kahn_order(indegree, &adj), vec!["c", "b", "a"]);
+
+        // x ↔ y (a cycle), y → z (downstream of it), a independent: only
+        // `a` is orderable; the cycle and its downstream are omitted.
+        let mut indegree: BTreeMap<String, usize> = BTreeMap::new();
+        let mut adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        indegree.extend([("a", 0), ("x", 1), ("y", 1), ("z", 1)].map(|(n, d)| (n.to_string(), d)));
+        adj.insert("a".into(), Vec::new());
+        adj.insert("x".into(), vec!["y".to_string()]);
+        adj.insert("y".into(), vec!["x".to_string(), "z".to_string()]);
+        assert_eq!(kahn_order(indegree, &adj), vec!["a"]);
     }
 }

@@ -79,5 +79,5 @@ pub mod sheet;
 
 pub use cell::{Cell, CellValue, ExcelError};
 pub use error::GraphError;
-pub use graph::DependencyGraph;
+pub use graph::{kahn_order, DependencyGraph};
 pub use sheet::Sheet;
