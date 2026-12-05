@@ -10,10 +10,10 @@ Changelog](https://keepachangelog.com/): versions follow [semver](https://semver
 - `kahn_order`: the canonical deterministic Kahn topological sort, now
   public so downstream graph representations (sheet-engine's
   workbook-level ordering) share one implementation instead of
-  reimplementing it. Contract matches
+  reimplementing it. The contract matches
   `DependencyGraph::topological_order`: ascending-node tie-breaks, cycle
   members and everything downstream of them omitted. The graph method
-  itself now delegates to it — behavior unchanged.
+  itself now delegates to it; behavior is unchanged.
 
 ## [0.1.0] - 2026-10-04
 
