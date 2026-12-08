@@ -1,10 +1,10 @@
 # sheet-core
 
-> . Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+> Spreadsheet data model: sparse cells, dependency DAG, topological order, formula reference extraction. Part of the WyattAu estate: https://wyattsnotes.wyattau.com
 
 ## Crates
 
-- [sheet-core](https://docs.rs/sheet-core): v?, 
+- [sheet-core](https://docs.rs/sheet-core): v0.1.2, Spreadsheet data model: sparse cells, dependency DAG, topological order, formula reference extraction
 
 ## Docs
 
